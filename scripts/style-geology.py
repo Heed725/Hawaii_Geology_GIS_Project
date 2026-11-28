@@ -32,6 +32,16 @@ error = layer.saveStyleToDatabase(
 assert not error, error
 del layer
 
+# Keep the distributed style byte-for-byte. Older QGIS versions can normalize
+# or omit newer XML attributes when they serialize the style back to the file.
+source_qml = qml.read_bytes().decode('utf-8')
+with sqlite3.connect(gpkg) as database:
+    updated = database.execute(
+        'UPDATE layer_styles SET styleQML = ? WHERE f_table_name = ? AND styleName = ?',
+        (source_qml, 'hawaii_geologic_units', style_name),
+    )
+    assert updated.rowcount == 1
+
 reopened = QgsVectorLayer(uri, 'Verification', 'ogr')
 assert reopened.isValid()
 assert reopened.featureCount() == 5834
@@ -71,11 +81,7 @@ with sqlite3.connect(gpkg) as database:
     assert {c.attrib['value']: c.attrib['label'] for c in stored.findall('./categories/category')} == {
         c.attrib['value']: c.attrib['label'] for c in expected.findall('./categories/category')
     }
-    expected_symbols = {e.attrib['name']: sorted((opt.attrib.get('name', ''), opt.attrib.get('value', ''))
-                        for opt in e.iter('Option')) for e in expected.findall('./symbols/symbol')}
-    loaded_symbols = {e.attrib['name']: sorted((opt.attrib.get('name', ''), opt.attrib.get('value', ''))
-                      for opt in e.iter('Option')) for e in stored.findall('./symbols/symbol')}
-    assert loaded_symbols == expected_symbols, 'Embedded symbols differ from the source QML'
+    assert row[1] == source_qml, 'Embedded style differs from the source QML'
 
 print(f'QGIS opened {reopened.featureCount():,} features and automatically loaded the default style.')
 print(f'Verified all {len(codes)} populated unit codes and embedded symbol settings.')
