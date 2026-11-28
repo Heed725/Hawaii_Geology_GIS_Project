@@ -6,15 +6,16 @@ This dataset pairs the USGS geologic mapping of the Island of Hawaiʻi (the Big 
 
 | File | Contents |
 | --- | --- |
-| [Hawaii_Island_Geology_2007.gpkg](https://github.com/Heed725/Hawaii_Geology_GIS_Project/releases/download/hawaii-gis-v1/Hawaii_Island_Geology_2007.gpkg) | Editable geology polygons with an embedded default QGIS style. The layer contains 5,834 polygons and 98 distinct unit codes. |
+| [Hawaii_Island_Geology_2007_Sheet_8.gpkg](https://github.com/Heed725/Hawaii_Geology_GIS_Project/releases/download/hawaii-gis-v1/Hawaii_Island_Geology_2007_Sheet_8.gpkg) | Editable geology colored from the original 2007 Sheet 8 chart. The QGIS style loads automatically. |
+| [Hawaii_Island_Geology_2007.gpkg](https://github.com/Heed725/Hawaii_Geology_GIS_Project/releases/download/hawaii-gis-v1/Hawaii_Island_Geology_2007.gpkg) | Editable geology polygons with the 2021 revision palette embedded as the QGIS default style. The layer contains 5,834 polygons and 98 distinct unit codes. |
 | [Hawaii_Island_DEM_10m.tif](https://github.com/Heed725/Hawaii_Geology_GIS_Project/releases/download/hawaii-gis-v1/Hawaii_Island_DEM_10m.tif) | Tiled, single-band floating-point GeoTIFF with internal overviews. Values are elevations in metres. |
 | [Hawaii_Geology_2007_Revision_Palette.qml](styles/Hawaii_Geology_2007_Revision_Palette.qml) | Standalone copy of the embedded QGIS style for reuse on a compatible geology layer. |
 
-The two data files share **NAD83(HARN) / UTM zone 4N (EPSG:3750)**, the coordinate reference system of the Hawaiʻi Statewide GIS source layer. The DEM extends about 1 km beyond the rectangular extent of the geology layer and includes coastal areas.
+The GeoPackages and DEM share **NAD83(HARN) / UTM zone 4N (EPSG:3750)**, the coordinate reference system of the Hawaiʻi Statewide GIS source layer. The DEM extends about 1 km beyond the rectangular extent of the geology layer and includes coastal areas.
 
 ## Open the datasets in QGIS
 
-1. Download the GeoPackage and GeoTIFF from the table and save them in the same folder.
+1. Choose one of the geology GeoPackages and download the GeoTIFF from the table and save them in the same folder.
 2. Drag both files into QGIS. For the GeoPackage, choose the **Hawaiʻi Island geologic units (2007)** polygon layer. Its internal name is `hawaii_geologic_units`. QGIS loads the saved color categories automatically.
 3. Place the geology layer above the DEM in the Layers panel. Right-click the geology layer and choose **Zoom to Layer**.
 4. For a terrain backdrop, double-click the DEM and open **Symbology**. Choose **Hillshade** as the render type. An azimuth of **315°** and an altitude of **45°** are good starting points.
@@ -34,7 +35,9 @@ The polygons come from USGS **Open-File Report 2007-1089**, as distributed by th
 | `name`, `name0` | Formation name and member name where available. |
 | `age_range`, `rock_type`, `lithology` | Descriptive attributes available for inspecting individual polygons. |
 
-The style uses colors sampled from the **2021 USGS revision, SIM 3143 Sheet 5**, applied to the **2007 polygon geometry**. It approximates the printed stipple patterns. The colors for `Qdy` and `Qsd` are estimates marked in the QGIS legend. `Qhpd` uses the revised sheet’s `Qhmp` swatch for the Pōhakuloa Glacial Member.
+The original Sheet 8 GeoPackage uses the colors in the uploaded 2007 map’s correlation chart. It approximates the printed stipple patterns. For units without a separate swatch, `Qhpd` uses `Qhmp`, `Qsd` uses the alluvium swatch, and `Qcw` is outlined. Open water is transparent. Both geology downloads contain the same 2007 polygon dataset.
+
+The revision style uses colors sampled from the **2021 USGS revision, SIM 3143 Sheet 5**, applied to the **2007 polygon geometry**. It approximates the printed stipple patterns. The colors for `Qdy` and `Qsd` are estimates marked in the QGIS legend. `Qhpd` uses the revised sheet’s `Qhmp` swatch for the Pōhakuloa Glacial Member.
 
 ## Elevation processing
 
@@ -52,3 +55,5 @@ The publication workflow checks that the style loads automatically in QGIS, that
 ## Rebuild
 
 On Ubuntu with GDAL and Python QGIS installed, run `bash scripts/build-datasets.sh` from the repository. The script fetches the upstream polygons and elevation tiles, builds the two files, and writes them to `dist/`. The USGS elevation endpoint serves current tiles, so future rebuilds can reflect upstream changes.
+
+The Sheet 8 release workflow reconstructs and verifies the byte-identical styled GeoPackage from the original geology release asset and a compressed patch. The publication workflow checks both SHA-256 digests before upload.

@@ -1,0 +1,71 @@
+name: Publish original Sheet 8 GeoPackage
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-sheet8.yml'
+      - 'publication/sheet8-page-patch.b64'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hawaii-sheet8-release
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruct and verify the original Sheet 8 asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=hawaii-gis-v1
+          asset=Hawaii_Island_Geology_2007_Sheet_8.gpkg
+          digest=98421607036adb8bd36d4834c36acbce20f640f92cc7b9ac898aa7f4c373aa35
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq ".assets[] | select(.name == \"$asset\") | .digest")"
+          if [[ "$existing" == "sha256:$digest" ]]; then
+            exit 0
+          elif [[ -n "$existing" ]]; then
+            echo "An asset with that name already exists and has a different digest."
+            exit 1
+          fi
+
+          work="$(mktemp -d)"
+          gh release download "$tag" --pattern Hawaii_Island_Geology_2007.gpkg --dir "$work"
+          echo "32d0b15399dda61c2843d6458e11cecfdb3115183a5bfb56e4e4f58169e026ca  $work/Hawaii_Island_Geology_2007.gpkg" | sha256sum -c -
+          python3 - "$work" "$asset" <<'PY'
+          import base64
+          import io
+          from pathlib import Path
+          import sqlite3
+          import struct
+          import sys
+          import zlib
+
+          folder = Path(sys.argv[1])
+          base = (folder / 'Hawaii_Island_Geology_2007.gpkg').read_bytes()
+          patch_file = Path('publication/sheet8-page-patch.b64')
+          pages = io.BytesIO(zlib.decompress(base64.decodebytes(patch_file.read_bytes())))
+          target = folder / sys.argv[2]
+          page_size = 4096
+          with target.open('wb') as output:
+              while entry := pages.read(4):
+                  page_index, = struct.unpack('>i', entry)
+                  page = pages.read(page_size) if page_index == -1 else base[
+                      page_index * page_size:(page_index + 1) * page_size
+                  ]
+                  assert len(page) == page_size
+                  output.write(page)
+          with sqlite3.connect(target) as database:
+              assert database.execute('PRAGMA integrity_check').fetchone() == ('ok',)
+              assert database.execute('SELECT count(*) FROM hawaii_geologic_units').fetchone() == (5834,)
+              assert database.execute('SELECT styleName FROM layer_styles WHERE useAsDefault=1').fetchone() == ('USGS 2007 Sheet 8',)
+          PY
+          echo "$digest  $work/$asset" | sha256sum -c -
+          gh release upload "$tag" "$work/$asset"
